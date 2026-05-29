@@ -10,13 +10,6 @@ The experiments were conducted using the APTOS 2019 Blindness Detection dataset.
 
 ---
 
-## Authors
-- **Yelizaveta Kabanova**  
-  ORCID: https://orcid.org/0009-0001-2692-5066  
-  Email: yelizavetakabanova@gmail.com  
-
----
-
 ## Research Areas
 
 - Computer Vision
