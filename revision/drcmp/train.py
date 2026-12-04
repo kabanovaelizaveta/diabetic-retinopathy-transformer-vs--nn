@@ -69,11 +69,12 @@ def seed_everything(seed: int) -> None:
 
 
 def _loader(ds, cfg: Config, shuffle: bool, seed: int):
+    workers = 0 if cfg.smoke_test else cfg.num_workers
     g = torch.Generator()
     g.manual_seed(seed)
     return torch.utils.data.DataLoader(
-        ds, batch_size=cfg.batch_size, shuffle=shuffle, num_workers=cfg.num_workers,
-        pin_memory=True, generator=g, drop_last=False,
+        ds, batch_size=cfg.batch_size, shuffle=shuffle, num_workers=workers,
+        pin_memory=torch.cuda.is_available(), generator=g, drop_last=False,
         worker_init_fn=lambda w: np.random.seed(seed + w))
 
 
@@ -109,6 +110,9 @@ def train(cfg: Config, images: np.ndarray, labels: np.ndarray) -> str:
 
     seed_everything(cfg.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type != "cuda" and not cfg.smoke_test:
+        raise RuntimeError("Full training needs a GPU (Runtime -> Change runtime type -> T4 GPU).")
+    print(f"device: {device}", flush=True)
     sd = D.prepare_seed(labels, cfg.seed)
     D.split_report(sd.split, labels, sd.train_os).to_csv(os.path.join(run_dir, "split_report.csv"),
                                                          index=False)
@@ -160,6 +164,9 @@ def train(cfg: Config, images: np.ndarray, labels: np.ndarray) -> str:
                 scaler.update()
                 tot += loss.item() * len(y)
                 n += len(y)
+                if cfg.smoke_test or (b + 1) % 50 == 0:
+                    print(f"    batch {b + 1}/{len(train_dl)}  loss {loss.item():.4f}  "
+                          f"{time.time() - t0:.0f}s", flush=True)
             m = _validate(model, val_dl, crit, device, max_b)
             sched.step(m["val_loss"])
             rec = {"stage": st["name"], "epoch": ep + 1, "train_loss": tot / max(n, 1), **m,
