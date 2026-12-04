@@ -138,16 +138,31 @@ def reliability_score(qwk: float, mean_entropy: float, mean_confidence: float,
 
 # ----------------------------------------------------------------- statistics
 # metric functions with the (y, p) signature used by the bootstrap helpers
+def _cm(y, yhat):
+    return np.bincount(y * K + yhat, minlength=K * K).reshape(K, K).astype(float)
+
+
 def qwk_fn(y, p):
-    return cohen_kappa_score(y, p.argmax(1), weights="quadratic")
+    """Quadratic weighted kappa (fast numpy version, identical to sklearn)."""
+    cm = _cm(np.asarray(y), p.argmax(1))
+    n = cm.sum()
+    w = (np.subtract.outer(np.arange(K), np.arange(K)) ** 2) / (K - 1) ** 2
+    expected = np.outer(cm.sum(1), cm.sum(0)) / n
+    den = (w * expected).sum()
+    return 1.0 - (w * cm).sum() / den if den > 0 else 0.0
 
 
 def acc_fn(y, p):
-    return accuracy_score(y, p.argmax(1))
+    return float((p.argmax(1) == y).mean())
 
 
 def f1_fn(y, p):
-    return f1_score(y, p.argmax(1), average="macro", zero_division=0)
+    """Macro F1 over the 5 classes, zero_division = 0 (fast numpy version)."""
+    cm = _cm(np.asarray(y), p.argmax(1))
+    tp = np.diag(cm)
+    denom = cm.sum(0) + cm.sum(1)
+    f1 = np.divide(2 * tp, denom, out=np.zeros(K), where=denom > 0)
+    return float(f1.mean())
 
 
 def auc_fn(y, p):

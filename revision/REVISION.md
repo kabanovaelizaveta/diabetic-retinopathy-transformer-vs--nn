@@ -7,15 +7,25 @@ Everything produced on Colab is written to `MyDrive/Blindness-Detection/revision
 
 | # | Step | Reviewer points | Status |
 |---|------|-----------------|--------|
-| 1 | Split originals 70/15/15 per seed, oversample train only, split report | Ed.1, R1 data, R2.1 | ✅ code · ⏳ run `00_prepare_data` |
-| 2 | One PyTorch pipeline for all models; same head, same MC-Dropout layer (p = 0.3), same 2-stage schedule; clean val/test | Ed.2, R2.4 | ✅ code · ⏳ smoke test |
+| 1 | Split originals 70/15/15 per seed, oversample train only, split report | Ed.1, R1 data, R2.1 | ✅ done |
+| 2 | One PyTorch pipeline for all models; same head, same MC-Dropout layer (p = 0.3), same 2-stage schedule; clean val/test | Ed.2, R2.4 | ✅ done |
 | 3 | DenseNet121 without CBAM baseline | Ed.2, R2.4 | ✅ code |
 | 4 | Calibration & uncertainty: ECE (15 bins), Brier, NLL, temp. scaling, predictive/expected entropy, MI, AUROC-err, AURC; RS written as implemented | Ed.4, R1 RS, R2.3, R2.7 | ✅ code |
-| 5 | Training runs: 3 models × 5 seeds | Ed.5, R2.6 | ⏳ |
-| 6 | Analysis notebook: test metrics, mean ± SD, bootstrap CIs, McNemar / paired bootstrap / DeLong, raw-count confusion matrices, all figures from the same runs | Ed.3, Ed.5, R1 CM, R2.2, R2.6 | ⏳ |
+| 5 | Training runs: 3 models × 5 seeds | Ed.5, R2.6 | ✅ done (4 Dec) |
+| 6 | Analysis notebook: test metrics, mean ± SD, bootstrap CIs, McNemar / paired bootstrap / DeLong, raw-count confusion matrices, all figures from the same runs | Ed.3, Ed.5, R1 CM, R2.2, R2.6 | ✅ code · ⏳ run `02_analysis` |
 | 7 | Explainability: same methods for all models (Grad-CAM + occlusion), class-prob deletion/insertion normalised by initial confidence, same N, mean ± SD, paired tests, top-k stated | R2.5 | ⏳ |
 | 8 | External validation (Messidor-2 or IDRiD) | Ed.1, R1, R2.1 | ⏳ optional |
 | 9 | Manuscript fixes + response letter | all | ⏳ |
+
+## Validation results (5 seeds, mean ± SD) — model selection only, not for the paper
+
+| Model | QWK | Acc | macro-F1 | ECE raw → temp |
+|---|---|---|---|---|
+| DenseNet121 + ACBAM | 0.876 ± 0.012 | 0.803 ± 0.022 | 0.659 ± 0.037 | 0.079 → 0.048 |
+| DenseNet121 | 0.882 ± 0.004 | 0.804 ± 0.014 | 0.656 ± 0.014 | 0.096 → 0.042 |
+| Swin-Tiny | 0.893 ± 0.017 | 0.811 ± 0.017 | 0.667 ± 0.024 | 0.072 → 0.036 |
+
+All temperatures < 1 (under-confident). ACBAM seed 0 selected a stage-1 checkpoint.
 
 ## Protocol decisions (to be written in Methods)
 
