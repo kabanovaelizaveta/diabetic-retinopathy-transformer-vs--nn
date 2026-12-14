@@ -45,7 +45,7 @@ def find_runs(runs_dir: str) -> pd.DataFrame:
 def load_run(run_dir: str) -> dict:
     v = np.load(os.path.join(run_dir, "preds_val.npz"), allow_pickle=True)
     t = np.load(os.path.join(run_dir, "preds_test.npz"), allow_pickle=True)
-    T = M.fit_temperature(v["logits"], v["y"])
+    T = M.fit_temperature_mc(v["mc_logits"], v["y"])
     return {"T": T, "y": t["y"].astype(int), "idx": t["idx"], "logits": t["logits"],
             "mc_logits": t["mc_logits"], "best_stage": str(v["best_stage"]),
             "best_epoch": int(v["best_epoch"])}
@@ -187,65 +187,126 @@ def compare(cache: dict, models: list[str], seeds: list[int], n_boot: int = 1000
 
 
 # ----------------------------------------------------------------- figures
+# Style of the original manuscript (Fig. 4-8): seaborn darkgrid, bold titles,
+# green/red for correct/wrong, "Number of samples".  All figures use the TEST
+# predictions of all seeds pooled (MC-averaged, raw probabilities).
 def _models_in(cache):
-    order = [m for m in MODEL_LABELS if any(k[0] == m for k in cache)]
-    return order
+    return [m for m in MODEL_LABELS if any(k[0] == m for k in cache)]
+
+
+def _pooled(cache, m, scaled=False):
+    runs = [r for (mm, _), r in sorted(cache.items()) if mm == m]
+    y = np.concatenate([r["y"] for r in runs])
+    mcs = [M.mc_summary(r["mc_logits"], r["T"] if scaled else 1.0) for r in runs]
+    p = np.concatenate([s["p"] for s in mcs])
+    h = np.concatenate([s["pred_entropy"] for s in mcs])
+    return y, p, h, len(runs)
 
 
 def fig_confusion(cache: dict, path: str) -> None:
+    """Fig. 6 style, but in COUNTS (requested by the reviewers), summed over seeds."""
     import matplotlib.pyplot as plt
+    import seaborn as sns
+    from . import plotstyle
+    plotstyle.apply()
     models = _models_in(cache)
-    fig, axes = plt.subplots(1, len(models), figsize=(5.2 * len(models), 4.6))
+    fig, axes = plt.subplots(1, len(models), figsize=(6.4 * len(models), 5.4))
     axes = np.atleast_1d(axes)
     for ax, m in zip(axes, models):
-        cm = sum(M.confusion_counts(r["y"], probs(r, False)) for (mm, _), r in cache.items() if mm == m)
-        n_seeds = sum(1 for k in cache if k[0] == m)
-        ax.imshow(cm, cmap="Blues")
-        for i in range(5):
-            for j in range(5):
-                ax.text(j, i, int(cm[i, j]), ha="center", va="center",
-                        color="white" if cm[i, j] > cm.max() / 2 else "black", fontsize=9)
-        ax.set_xticks(range(5), CLASS_NAMES, rotation=35, ha="right", fontsize=8)
-        ax.set_yticks(range(5), CLASS_NAMES, fontsize=8)
+        y, p, _, n_seeds = _pooled(cache, m)
+        cm = M.confusion_counts(y, p)
+        sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", ax=ax, cbar=True, square=True,
+                    annot_kws={"size": 11})
+        ax.set_title(f"Confusion Matrix\n{MODEL_LABELS[m]}")
         ax.set_xlabel("Predicted")
-        ax.set_ylabel("True")
-        ax.set_title(f"{MODEL_LABELS[m]}\n(test, counts summed over {n_seeds} seeds)", fontsize=10)
+        ax.set_ylabel("Actual")
+    plotstyle.panel_labels(fig, axes, y=-0.16)
     fig.tight_layout()
-    fig.savefig(path, dpi=200)
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def fig_conf_entropy(cache: dict, m: str, path: str, scaled: bool = False) -> None:
+    """Fig. 7 / Fig. 8 style: confidence and entropy, correct vs wrong."""
+    import matplotlib.pyplot as plt
+    from . import plotstyle
+    plotstyle.apply()
+    y, p, h, n_seeds = _pooled(cache, m, scaled)
+    conf = p.max(1)
+    ok = p.argmax(1) == y
+    name = MODEL_LABELS[m]
+    fig, axes = plt.subplots(1, 2, figsize=(14, 4.8))
+    for ax, vals, bins, lab in [(axes[0], conf, np.linspace(0.2, 1.0, 33), "Confidence"),
+                                (axes[1], h, np.linspace(0, np.log(5), 33), "Entropy (nats)")]:
+        ax.hist(vals[ok], bins=bins, color=plotstyle.CORRECT, alpha=0.75, label="Correct")
+        ax.hist(vals[~ok], bins=bins, color=plotstyle.WRONG, alpha=0.75, label="Wrong")
+        ax.set_xlabel(lab)
+        ax.set_ylabel("Number of samples")
+        ax.legend()
+    axes[0].set_title(f"{name} Confidence: Correct vs Wrong Predictions")
+    axes[1].set_title(f"{name} Entropy: Correct vs Wrong Predictions")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def fig_entropy_kde(cache: dict, path: str) -> None:
+    """Fig. 4 / Fig. 5 style: predictive-entropy distribution with KDE, one panel per model."""
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    from . import plotstyle
+    plotstyle.apply()
+    models = _models_in(cache)
+    fig, axes = plt.subplots(1, len(models), figsize=(6.2 * len(models), 4.6), sharey=True)
+    axes = np.atleast_1d(axes)
+    for ax, m in zip(axes, models):
+        _, _, h, _ = _pooled(cache, m)
+        sns.histplot(h, bins=30, kde=True, ax=ax, color=plotstyle.MODEL_COLORS[m],
+                     binrange=(0, np.log(5)))
+        ax.set_title(f"Entropy Distribution (MC Dropout)\n{MODEL_LABELS[m]}")
+        ax.set_xlabel("Entropy (nats)")
+        ax.set_ylabel("Number of samples")
+    fig.tight_layout()
+    fig.savefig(path)
     plt.close(fig)
 
 
 def fig_reliability(cache: dict, path: str, n_bins: int = 15) -> None:
     import matplotlib.pyplot as plt
+    from . import plotstyle
+    plotstyle.apply()
     models = _models_in(cache)
-    fig, axes = plt.subplots(1, len(models), figsize=(4.6 * len(models), 4.4), sharey=True)
+    fig, axes = plt.subplots(1, len(models), figsize=(5.6 * len(models), 5.0), sharey=True)
     axes = np.atleast_1d(axes)
     for ax, m in zip(axes, models):
-        runs = [r for (mm, _), r in cache.items() if mm == m]
-        y = np.concatenate([r["y"] for r in runs])
-        for scaled, style, lab in [(False, "o-", "before"), (True, "s--", "after temp. scaling")]:
-            p = np.concatenate([probs(r, scaled) for r in runs])
-            b = M.reliability_bins(y, p, n_bins)
-            conf = [x[3] for x in b if x[2] >= 10]
-            acc = [x[4] for x in b if x[2] >= 10]
-            ax.plot(conf, acc, style, ms=4, label=f"{lab} (ECE {M.ece(y, p):.3f})")
-        ax.plot([0, 1], [0, 1], color="grey", lw=0.8)
+        for scaled, style, lab in [(False, "o-", "Before temperature scaling"),
+                                   (True, "s--", "After temperature scaling")]:
+            y, p, _, _ = _pooled(cache, m, scaled)
+            b = [x for x in M.reliability_bins(y, p, n_bins) if x[2] >= 10]
+            ax.plot([x[3] for x in b], [x[4] for x in b], style, ms=5,
+                    label=f"{lab} (ECE {M.ece(y, p):.3f})")
+        ax.plot([0, 1], [0, 1], color="grey", lw=1, ls=":", label="Perfect calibration")
+        ax.set_xlim(0.2, 1.0)
+        ax.set_ylim(0.2, 1.02)
         ax.set_xlabel("Confidence")
-        ax.set_title(MODEL_LABELS[m], fontsize=10)
-        ax.legend(fontsize=8, loc="upper left")
+        ax.set_title(f"Reliability Diagram\n{MODEL_LABELS[m]}")
+        ax.legend(fontsize=9, loc="upper left")
     axes[0].set_ylabel("Accuracy")
+    plotstyle.panel_labels(fig, axes, y=-0.17)
     fig.tight_layout()
-    fig.savefig(path, dpi=200)
+    fig.savefig(path)
     plt.close(fig)
 
 
 def fig_risk_coverage(cache: dict, path: str) -> None:
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(5.4, 4.2))
+    from . import plotstyle
+    plotstyle.apply()
+    fig, ax = plt.subplots(figsize=(7, 5))
     grid = np.linspace(0.05, 1, 96)
     for m in _models_in(cache):
         curves, aurcs = [], []
-        for (mm, _), r in cache.items():
+        for (mm, _), r in sorted(cache.items()):
             if mm != m:
                 continue
             mc = M.mc_summary(r["mc_logits"], 1.0)
@@ -253,37 +314,16 @@ def fig_risk_coverage(cache: dict, path: str) -> None:
             curves.append(np.interp(grid, cov, risk))
             aurcs.append(aurc)
         c = np.array(curves)
-        ax.plot(grid, c.mean(0), label=f"{MODEL_LABELS[m]} (AURC {np.mean(aurcs):.3f})")
-        ax.fill_between(grid, c.mean(0) - c.std(0), c.mean(0) + c.std(0), alpha=0.15)
+        col = plotstyle.MODEL_COLORS[m]
+        ax.plot(grid, c.mean(0), color=col, lw=2,
+                label=f"{MODEL_LABELS[m]} (AURC {np.mean(aurcs):.3f} ± {np.std(aurcs, ddof=1):.3f})")
+        ax.fill_between(grid, c.mean(0) - c.std(0), c.mean(0) + c.std(0), color=col, alpha=0.15)
     ax.set_xlabel("Coverage (fraction of test images retained)")
     ax.set_ylabel("Risk (error rate)")
-    ax.set_title("Risk–coverage, ranking by predictive entropy\n(mean ± SD over seeds)", fontsize=10)
-    ax.legend(fontsize=8)
+    ax.set_title("Risk–Coverage Curves (ranking by predictive entropy)")
+    ax.legend(fontsize=9, loc="upper left")
     fig.tight_layout()
-    fig.savefig(path, dpi=200)
-    plt.close(fig)
-
-
-def fig_uncertainty(cache: dict, path: str) -> None:
-    import matplotlib.pyplot as plt
-    models = _models_in(cache)
-    fig, axes = plt.subplots(1, len(models), figsize=(4.6 * len(models), 3.8), sharey=True)
-    axes = np.atleast_1d(axes)
-    bins = np.linspace(0, np.log(5), 31)
-    for ax, m in zip(axes, models):
-        runs = [r for (mm, _), r in cache.items() if mm == m]
-        y = np.concatenate([r["y"] for r in runs])
-        mcs = [M.mc_summary(r["mc_logits"]) for r in runs]
-        h = np.concatenate([s["pred_entropy"] for s in mcs])
-        ok = np.concatenate([s["p"].argmax(1) for s in mcs]) == y
-        ax.hist(h[ok], bins=bins, alpha=0.6, density=True, label=f"correct (n={ok.sum()})")
-        ax.hist(h[~ok], bins=bins, alpha=0.6, density=True, label=f"incorrect (n={(~ok).sum()})")
-        ax.set_xlabel("Predictive entropy (nats)")
-        ax.set_title(MODEL_LABELS[m], fontsize=10)
-        ax.legend(fontsize=8)
-    axes[0].set_ylabel("Density")
-    fig.tight_layout()
-    fig.savefig(path, dpi=200)
+    fig.savefig(path)
     plt.close(fig)
 
 
@@ -316,10 +356,12 @@ def run_all(runs_dir: str, out_dir: str, n_boot: int = 1000) -> dict:
     agg.to_csv(os.path.join(out_dir, "comparisons_summary.csv"), index=False)
 
     for name, fn in [("fig_confusion_counts.png", fig_confusion),
+                     ("fig_entropy_distribution.png", fig_entropy_kde),
                      ("fig_reliability.png", fig_reliability),
-                     ("fig_risk_coverage.png", fig_risk_coverage),
-                     ("fig_uncertainty_correct_vs_wrong.png", fig_uncertainty)]:
+                     ("fig_risk_coverage.png", fig_risk_coverage)]:
         fn(cache, os.path.join(out_dir, name))
+    for m in models:
+        fig_conf_entropy(cache, m, os.path.join(out_dir, f"fig_conf_entropy_{m}.png"))
 
     cm = {m: sum(M.confusion_counts(r["y"], probs(r, False)) for (mm, _), r in cache.items()
                  if mm == m).tolist() for m in models}

@@ -12,8 +12,8 @@ Everything produced on Colab is written to `MyDrive/Blindness-Detection/revision
 | 3 | DenseNet121 without CBAM baseline | Ed.2, R2.4 | ✅ code |
 | 4 | Calibration & uncertainty: ECE (15 bins), Brier, NLL, temp. scaling, predictive/expected entropy, MI, AUROC-err, AURC; RS written as implemented | Ed.4, R1 RS, R2.3, R2.7 | ✅ code |
 | 5 | Training runs: 3 models × 5 seeds | Ed.5, R2.6 | ✅ done (4 Dec) |
-| 6 | Analysis notebook: test metrics, mean ± SD, bootstrap CIs, McNemar / paired bootstrap / DeLong, raw-count confusion matrices, all figures from the same runs | Ed.3, Ed.5, R1 CM, R2.2, R2.6 | ✅ code · ⏳ run `02_analysis` |
-| 7 | Explainability: same methods for all models (Grad-CAM + occlusion), class-prob deletion/insertion normalised by initial confidence, same N, mean ± SD, paired tests, top-k stated | R2.5 | ⏳ |
+| 6 | Analysis notebook: test metrics, mean ± SD, bootstrap CIs, McNemar / paired bootstrap / DeLong, raw-count confusion matrices, all figures from the same runs | Ed.3, Ed.5, R1 CM, R2.2, R2.6 | ✅ done (5 Dec); figures restyled + T fitted on MC probabilities (14 Dec) → re-run `02_analysis` |
+| 7 | Explainability: same methods for all models (Grad-CAM + occlusion), class-prob deletion/insertion normalised by initial confidence, same N, mean ± SD, paired tests, top-k stated | R2.5 | ✅ code · ⏳ run `03_explainability` |
 | 8 | External validation (Messidor-2 or IDRiD) | Ed.1, R1, R2.1 | ⏳ optional |
 | 9 | Manuscript fixes + response letter | all | ⏳ |
 
@@ -37,7 +37,8 @@ All temperatures < 1 (under-confident). ACBAM seed 0 selected a stage-1 checkpoi
 * Stage 1: backbone frozen, lr 1e-4, ≤ 10 epochs. Stage 2: full fine-tuning, lr 1e-5, ≤ 20 epochs. AdamW (wd 0.01), focal loss γ = 2, batch 32, ReduceLROnPlateau (×0.5, patience 2), early stopping on val loss (patience 5). Checkpoint: best val QWK.
 * Swin drop-path 0.1 during training only; inactive at inference.
 * MC-Dropout: T = 25 passes, **only the head Dropout** active, all other layers in eval mode (incl. BatchNorm/LayerNorm/drop-path).
-* Temperature scaling fitted on validation, applied to test.
+* Temperature scaling: one scalar T per model and seed, fitted on validation by minimising the NLL of the MC-averaged predictive distribution (bounded search over log T ∈ [−3, 3]), applied to all 25 MC passes on test.
+* Explainability: Grad-CAM (last spatial map; after ACBAM) and occlusion (32×32 grey patch, stride 32) + random reference; deletion/insertion in 20 steps of 5 %, probability of the predicted class normalised by its initial value, baseline = ImageNet mean colour; energy = share of saliency mass in the top-10 % pixels; 200 test images per seed, identical for all models; Wilcoxon per seed + t-test over seeds.
 * Adaptive CBAM: variance factor per sample (old code used the batch), standard single sigmoid in channel attention.
 
 ## Changes vs. the submitted code (for the response letter)

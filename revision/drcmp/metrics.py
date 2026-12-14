@@ -91,6 +91,18 @@ def fit_temperature(logits_val: np.ndarray, y_val: np.ndarray) -> float:
     return float(np.exp(r.x))
 
 
+def fit_temperature_mc(mc_logits_val: np.ndarray, y_val: np.ndarray) -> float:
+    """Temperature fitted on the SAME quantity that is evaluated: the MC-averaged
+    predictive distribution  p_bar(T) = mean_t softmax(z_t / T)  (validation NLL)."""
+    idx = np.arange(len(y_val))
+
+    def loss(log_t):
+        p = softmax(mc_logits_val / np.exp(log_t), axis=2).mean(0)
+        return -np.log(p[idx, y_val] + EPS).mean()
+    r = minimize_scalar(loss, bounds=(-3, 3), method="bounded")
+    return float(np.exp(r.x))
+
+
 # ----------------------------------------------------------------- MC uncertainty
 def mc_summary(mc_logits: np.ndarray, temperature: float = 1.0) -> dict:
     """mc_logits: (T, N, K).  Returns per-sample arrays."""
