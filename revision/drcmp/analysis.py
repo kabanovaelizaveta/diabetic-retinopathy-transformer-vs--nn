@@ -26,6 +26,8 @@ from . import metrics as M
 MODEL_LABELS = {"densenet121_acbam": "DenseNet121 + Adaptive CBAM",
                 "densenet121": "DenseNet121",
                 "swin_tiny": "Swin-Tiny"}
+MODEL_SHORT = {"densenet121_acbam": "DenseNet121+ACBAM", "densenet121": "DenseNet121",
+               "swin_tiny": "Swin-Tiny"}
 CLASS_NAMES = ["No DR", "Mild", "Moderate", "Severe", "Proliferative"]
 
 
@@ -234,7 +236,7 @@ def fig_conf_entropy(cache: dict, m: str, path: str, scaled: bool = False) -> No
     y, p, h, n_seeds = _pooled(cache, m, scaled)
     conf = p.max(1)
     ok = p.argmax(1) == y
-    name = MODEL_LABELS[m]
+    name = MODEL_SHORT[m]
     fig, axes = plt.subplots(1, 2, figsize=(14, 4.8))
     for ax, vals, bins, lab in [(axes[0], conf, np.linspace(0.2, 1.0, 33), "Confidence"),
                                 (axes[1], h, np.linspace(0, np.log(5), 33), "Entropy (nats)")]:
