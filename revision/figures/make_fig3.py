@@ -1,141 +1,130 @@
-"""Fig. 3 for the revision: three models, shared head, in the style of the original Fig. 3."""
+"""Fig. 3 for the revision: three models, shared head (compact layout, style of the original Fig. 3)."""
+import os
 import sys
 
-import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
-from matplotlib.patches import FancyBboxPatch, Rectangle
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.patches import Rectangle
+from scipy.interpolate import make_interp_spline
 
 out = sys.argv[1]
+THUMB = os.environ.get("FIG3_THUMB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "input_thumb.png"))
 plt.rcParams.update({"font.family": "Liberation Serif", "font.weight": "bold"})
 
-fig = plt.figure(figsize=(11, 12.9))
+fig = plt.figure(figsize=(9.0, 8.6))
 ax = fig.add_axes([0, 0, 1, 1])
-ax.set_xlim(0, 110)
-ax.set_ylim(1.0, 129.5)
+ax.set_xlim(0, 104)
+ax.set_ylim(1.5, 101)
 ax.axis("off")
-LW = 1.4
+LW = 1.2
+T, S = 11.5, 9.3
 
 
-def box(x0, y0, x1, y1, title, sub=None, tsize=13, ssize=10.5, dashed=False):
-    ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fill=True, fc="white", ec="black", lw=LW,
-                           ls="--" if dashed else "-"))
+def box(x0, y0, x1, y1, title, sub=None, tsize=T, ssize=S):
+    ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="white", ec="black", lw=LW))
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if sub:
-        ax.text(cx, cy + 1.25, title, ha="center", va="center", fontsize=tsize)
-        ax.text(cx, cy - 1.55, sub, ha="center", va="center", fontsize=ssize, linespacing=1.15)
+        nl = sub.count("\n")
+        ax.text(cx, cy + 1.0 + 0.55 * nl, title, ha="center", va="center", fontsize=tsize)
+        ax.text(cx, cy - 1.15 - 0.2 * nl, sub, ha="center", va="center", fontsize=ssize,
+                linespacing=1.1)
     else:
         ax.text(cx, cy, title, ha="center", va="center", fontsize=tsize)
 
 
 def arrow(x0, y0, x1, y1):
     ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
-                arrowprops=dict(arrowstyle="-|>", lw=LW, color="black", mutation_scale=14,
+                arrowprops=dict(arrowstyle="-|>", lw=LW, color="black", mutation_scale=11,
                                 shrinkA=0, shrinkB=0))
 
 
-def line(xs, ys, ls="-"):
-    ax.plot(xs, ys, color="black", lw=LW, ls=ls)
+def line(xs, ys):
+    ax.plot(xs, ys, color="black", lw=LW)
 
 
 def brace(x, y0, y1, label):
-    """Left curly brace '{' spanning y0..y1 with a label to its left."""
-    ym = (y0 + y1) / 2
-    w = 1.6
-    path_y = [y1, y1, ym + 0.6, ym, ym - 0.6, y0, y0]
-    path_x = [x + w, x + w * 0.35, x + w * 0.35, x, x + w * 0.35, x + w * 0.35, x + w]
-    from scipy.interpolate import make_interp_spline  # smooth brace
-    import numpy as np
-    t = np.linspace(0, 1, len(path_x))
-    tt = np.linspace(0, 1, 200)
-    k = 2
-    bx = make_interp_spline(t, path_x, k=k)(tt)
-    by = make_interp_spline(t, path_y, k=k)(tt)
-    ax.plot(bx, by, color="black", lw=LW)
-    ax.text(x - 0.8, ym, label, ha="right", va="center", fontsize=13, linespacing=1.15)
+    ym, w = (y0 + y1) / 2, 1.3
+    px = [x + w, x + w * 0.35, x + w * 0.35, x, x + w * 0.35, x + w * 0.35, x + w]
+    py = [y1, y1, ym + 0.5, ym, ym - 0.5, y0, y0]
+    t, tt = np.linspace(0, 1, 7), np.linspace(0, 1, 200)
+    ax.plot(make_interp_spline(t, px, k=2)(tt), make_interp_spline(t, py, k=2)(tt),
+            color="black", lw=LW)
+    ax.text(x - 0.7, ym, label, ha="right", va="center", fontsize=T, linespacing=1.1)
 
 
-# ---------------------------------------------------------------- input + preprocessing
-ax.text(10.5, 127.2, "Input image\n224×224×3", ha="center", va="center", fontsize=13)
-ax.add_patch(Rectangle((3.5, 110.0), 14, 14, fill=False, ec="black", lw=LW))
-img = mpimg.imread(__import__("os").path.join(__import__("os").path.dirname(__file__), "input_thumb.png"))
-ax.imshow(img, extent=(4.3, 16.7, 110.8, 123.2), zorder=2)
-box(26, 112.5, 104, 121.5, "Preprocessing (identical for all models)",
-    "Crop  →  Resize 224×224  →  Ben Graham contrast  →  CLAHE  →  ImageNet normalisation", tsize=14, ssize=11.5)
-arrow(17.5, 117, 26, 117)
+# input + preprocessing
+ax.text(9, 98.6, "Input image 224×224×3", ha="center", va="center", fontsize=10)
+ax.add_patch(Rectangle((3, 84.5), 12, 12, fill=False, ec="black", lw=LW))
+ax.imshow(mpimg.imread(THUMB), extent=(3.6, 14.4, 85.1, 95.9), zorder=2)
+box(20, 86.5, 101, 94.5, "Preprocessing (identical for all models)",
+    "Crop  →  Resize 224×224  →  Ben Graham contrast  →  CLAHE  →  ImageNet normalisation")
+arrow(15, 90.5, 20, 90.5)
 
-# ---------------------------------------------------------------- three branches
-cols = {"a": (18, 43), "b": (47, 72), "c": (76, 101)}
+# three branches
+cols = {"a": (17, 41), "b": (45, 69), "c": (73, 97)}
 cx = {k: (v[0] + v[1]) / 2 for k, v in cols.items()}
-line([65, 65], [112.5, 107.5])
-line([cx["a"], cx["c"]], [107.5, 107.5])
-for k in cols:
-    line([cx[k], cx[k]], [107.5, 104.2])
-    arrow(cx[k], 101.6, cx[k], 100.0)
-
 heads = {"a": "(a) DenseNet121 + Adaptive CBAM", "b": "(b) DenseNet121 (baseline)",
          "c": "(c) Swin-Tiny"}
-for k, (x0, x1) in cols.items():
-    ax.text(cx[k], 102.9, heads[k], ha="center", va="center", fontsize=11.5, zorder=6,
-            bbox=dict(fc="white", ec="none", pad=1.2))
+line([60.5, 60.5], [86.5, 84.0])
+line([cx["a"], cx["c"]], [84.0, 84.0])
+for k in cols:
+    line([cx[k], cx[k]], [84.0, 82.4])
+    ax.text(cx[k], 81.2, heads[k], ha="center", va="center", fontsize=10)
+    arrow(cx[k], 80.1, cx[k], 78.5)
+for k, name in [("a", "DenseNet121 Backbone"), ("b", "DenseNet121 Backbone"),
+                ("c", "Swin-Tiny Backbone")]:
+    box(cols[k][0], 72.5, cols[k][1], 78.5, name, "(pretrained on ImageNet)")
 
-# backbones
-box(*cols["a"][:1], 90, cols["a"][1], 100, "DenseNet121 Backbone", "(pretrained on ImageNet)")
-box(cols["b"][0], 90, cols["b"][1], 100, "DenseNet121 Backbone", "(pretrained on ImageNet)")
-box(cols["c"][0], 90, cols["c"][1], 100, "Swin-Tiny Backbone", "(pretrained on ImageNet)")
+box(cols["a"][0], 66.0, cols["a"][1], 70.0, "Batch Normalization")
+box(cols["a"][0], 57.5, cols["a"][1], 63.5, "Adaptive CBAM",
+    "(channel + spatial attention,\nadaptive scaling)", ssize=8.8)
+box(cols["a"][0], 49.0, cols["a"][1], 55.0, "Adaptive CBAM",
+    "(channel + spatial attention,\nadaptive scaling)", ssize=8.8)
+arrow(cx["a"], 72.5, cx["a"], 70.0)
+arrow(cx["a"], 66.0, cx["a"], 63.5)
+arrow(cx["a"], 57.5, cx["a"], 55.0)
+box(cols["c"][0], 59.0, cols["c"][1], 63.0, "Layer Normalization")
+arrow(cx["c"], 72.5, cx["c"], 63.0)
 
-# (a) attention branch
-box(cols["a"][0], 81, cols["a"][1], 86.5, "Batch Normalization")
-box(cols["a"][0], 71.0, cols["a"][1], 77.5, "Adaptive CBAM", "(channel + spatial attention,\nadaptive scaling)", ssize=10)
-box(cols["a"][0], 61.5, cols["a"][1], 68.0, "Adaptive CBAM", "(channel + spatial attention,\nadaptive scaling)", ssize=10)
-arrow(cx["a"], 90, cx["a"], 86.5)
-arrow(cx["a"], 81, cx["a"], 77.5)
-arrow(cx["a"], 71.0, cx["a"], 68.0)
-
-# (c) swin final norm
-box(cols["c"][0], 72, cols["c"][1], 77.5, "Layer Normalization")
-arrow(cx["c"], 90, cx["c"], 77.5)
-
-# one shared Global Average Pooling block
-box(cols["a"][0], 50.5, cols["c"][1], 56.0, "Global Average Pooling")
-arrow(cx["a"], 61.5, cx["a"], 56.0)
-arrow(cx["b"], 90, cx["b"], 56.0)
-arrow(cx["c"], 72, cx["c"], 56.0)
+box(cols["a"][0], 41.0, cols["c"][1], 45.0, "Global Average Pooling")
+arrow(cx["a"], 49.0, cx["a"], 45.0)
+arrow(cx["b"], 72.5, cx["b"], 45.0)
+arrow(cx["c"], 59.0, cx["c"], 45.0)
 for k, d in [("a", "7×7×1024"), ("b", "7×7×1024"), ("c", "7×7×768")]:
-    ax.text(cx[k] + 0.9, 58.6, d, ha="left", va="center", fontsize=10.5)
-for k, d in [("a", "1024-d"), ("b", "1024-d"), ("c", "768-d")]:
-    pass
-arrow(52, 50.5, 52, 46.5)
-ax.text(53.0, 48.5, "1024-d / 768-d", ha="left", va="center", fontsize=10.5)
+    ax.text(cx[k] + 0.8, 47.0, d, ha="left", va="center", fontsize=9)
 
-# braces (left)
-brace(15.5, 90, 100, "Feature\nextraction")
-brace(15.5, 61.5, 77.5, "Attention\nmechanism")
+brace(14.5, 72.5, 78.5, "Feature\nextraction")
+brace(14.5, 49.0, 63.5, "Attention\nmechanism")
 
-# ---------------------------------------------------------------- shared head
-hx0, hx1 = 35, 69
-box(hx0, 41, hx1, 46.5, "Dense", "(256, ReLU)")
-box(hx0, 29.5, hx1, 37.5, "MC Dropout", "(active at inference, 25 passes)", ssize=11)
-box(hx0, 20, hx1, 25.5, "Dense", "(5 classes)")
-box(hx0, 10.5, hx1, 16.5, "Temperature-scaled Softmax")
-arrow(52, 41, 52, 37.5)
-arrow(52, 29.5, 52, 25.5)
-arrow(52, 20, 52, 16.5)
-brace(32.5, 20, 46.5, "Shared head\n(identical for\nall models)")
-brace(32.5, 10.5, 16.5, "Calibration")
+# shared head
+hx0, hx1, hc = 33, 67, 50
+arrow(hc, 41.0, hc, 37.5)
+ax.text(hc + 0.8, 39.25, "1024-d / 768-d", ha="left", va="center", fontsize=9)
+box(hx0, 32.5, hx1, 37.5, "Dense", "(256, ReLU)")
+box(hx0, 25.0, hx1, 30.0, "MC Dropout", "(active at inference, 25 passes)")
+box(hx0, 17.5, hx1, 22.5, "Dense", "(5 classes)")
+box(hx0, 10.5, hx1, 15.0, "Temperature-scaled Softmax")
+arrow(hc, 32.5, hc, 30.0)
+arrow(hc, 25.0, hc, 22.5)
+arrow(hc, 17.5, hc, 15.0)
+brace(30.5, 17.5, 37.5, "Shared head\n(identical for\nall models)")
+brace(30.5, 10.5, 15.0, "Calibration")
 
-# ---------------------------------------------------------------- prediction
-px0, px1 = 80, 101
-ax.add_patch(Rectangle((px0, 9.5), px1 - px0, 37.0, fill=False, ec="black", lw=LW))
-ax.text((px0 + px1) / 2, 43.6, "Prediction", ha="center", va="center", fontsize=14)
+# prediction
+px0, px1 = 77, 97
+ax.add_patch(Rectangle((px0, 9.0), px1 - px0, 28.5, fill=False, ec="black", lw=LW))
+ax.text((px0 + px1) / 2, 35.0, "Prediction", ha="center", va="center", fontsize=12)
 for i, c in enumerate(["No DR", "Mild", "Moderate", "Severe", "Proliferative"]):
-    y = 37.2 - i * 5.6
-    box(px0 + 2.2, y - 2.0, px1 - 2.2, y + 2.0, c, tsize=12)
-arrow(hx1, 13.5, px0, 13.5)
+    y = 30.2 - i * 4.6
+    box(px0 + 2.0, y - 1.6, px1 - 2.0, y + 1.6, c, tsize=10.5)
+arrow(hx1, 12.75, px0, 12.75)
 
-
-ax.add_patch(Rectangle((3.5, 2.2), 100.5, 4.4, fill=False, ec="black", lw=LW, ls="--"))
-ax.text(53.75, 4.4, "Training (identical for all models):  focal loss + AdamW;  "
-        "Stage 1 – frozen backbone  →  Stage 2 – full fine-tuning", ha="center", va="center", fontsize=11.5)
+# training note
+ax.add_patch(Rectangle((3, 2.5), 98, 4.0, fill=False, ec="black", lw=LW, ls="--"))
+ax.text(52, 4.5, "Training (identical for all models):  focal loss + AdamW;  "
+        "Stage 1 – frozen backbone  →  Stage 2 – full fine-tuning",
+        ha="center", va="center", fontsize=10)
 
 fig.savefig(out + ".png", dpi=300)
 fig.savefig(out + ".pdf")
