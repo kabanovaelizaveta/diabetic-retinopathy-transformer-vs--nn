@@ -8,10 +8,10 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 out = sys.argv[1]
 plt.rcParams.update({"font.family": "Liberation Serif", "font.weight": "bold"})
 
-fig = plt.figure(figsize=(11, 12.2))
+fig = plt.figure(figsize=(11, 12.9))
 ax = fig.add_axes([0, 0, 1, 1])
 ax.set_xlim(0, 110)
-ax.set_ylim(7.5, 129.5)
+ax.set_ylim(1.0, 129.5)
 ax.axis("off")
 LW = 1.4
 
@@ -59,7 +59,8 @@ ax.text(10.5, 127.2, "Input image\n224×224×3", ha="center", va="center", fonts
 ax.add_patch(Rectangle((3.5, 110.0), 14, 14, fill=False, ec="black", lw=LW))
 img = mpimg.imread(__import__("os").path.join(__import__("os").path.dirname(__file__), "input_thumb.png"))
 ax.imshow(img, extent=(4.3, 16.7, 110.8, 123.2), zorder=2)
-box(26, 112.5, 104, 121.5, "Preprocessing (identical for all models)", tsize=14)
+box(26, 112.5, 104, 121.5, "Preprocessing (identical for all models)",
+    "Crop  →  Resize 224×224  →  Ben Graham contrast  →  CLAHE  →  ImageNet normalisation", tsize=14, ssize=11.5)
 arrow(17.5, 117, 26, 117)
 
 # ---------------------------------------------------------------- three branches
@@ -84,34 +85,31 @@ box(cols["c"][0], 90, cols["c"][1], 100, "Swin-Tiny Backbone", "(pretrained on I
 
 # (a) attention branch
 box(cols["a"][0], 81, cols["a"][1], 86.5, "Batch Normalization")
-box(cols["a"][0], 71.5, cols["a"][1], 77.0, "Adaptive CBAM")
-box(cols["a"][0], 62.5, cols["a"][1], 68.0, "Adaptive CBAM")
+box(cols["a"][0], 71.0, cols["a"][1], 77.5, "Adaptive CBAM", "(channel + spatial attention,\nadaptive scaling)", ssize=10)
+box(cols["a"][0], 61.5, cols["a"][1], 68.0, "Adaptive CBAM", "(channel + spatial attention,\nadaptive scaling)", ssize=10)
 arrow(cx["a"], 90, cx["a"], 86.5)
-arrow(cx["a"], 81, cx["a"], 77.0)
-arrow(cx["a"], 71.5, cx["a"], 68.0)
+arrow(cx["a"], 81, cx["a"], 77.5)
+arrow(cx["a"], 71.0, cx["a"], 68.0)
 
 # (c) swin final norm
 box(cols["c"][0], 72, cols["c"][1], 77.5, "Layer Normalization")
 arrow(cx["c"], 90, cx["c"], 77.5)
 
-# pooling
-for k in cols:
-    box(cols[k][0], 53, cols[k][1], 58.5, "Global Average Pooling")
-arrow(cx["a"], 62.5, cx["a"], 58.5)
-arrow(cx["b"], 90, cx["b"], 58.5)
-arrow(cx["c"], 72, cx["c"], 58.5)
+# one shared Global Average Pooling block
+box(cols["a"][0], 50.5, cols["c"][1], 56.0, "Global Average Pooling")
+arrow(cx["a"], 61.5, cx["a"], 56.0)
+arrow(cx["b"], 90, cx["b"], 56.0)
+arrow(cx["c"], 72, cx["c"], 56.0)
+for k, d in [("a", "7×7×1024"), ("b", "7×7×1024"), ("c", "7×7×768")]:
+    ax.text(cx[k] + 0.9, 58.6, d, ha="left", va="center", fontsize=10.5)
 for k, d in [("a", "1024-d"), ("b", "1024-d"), ("c", "768-d")]:
-    ax.text(cx[k] + 1.0, 50.9, d, ha="left", va="center", fontsize=11)
-
-# merge
-for k in cols:
-    line([cx[k], cx[k]], [53, 49.3])
-line([cx["a"], cx["c"]], [49.3, 49.3])
-arrow(52, 49.3, 52, 46.5)
+    pass
+arrow(52, 50.5, 52, 46.5)
+ax.text(53.0, 48.5, "1024-d / 768-d", ha="left", va="center", fontsize=10.5)
 
 # braces (left)
 brace(15.5, 90, 100, "Feature\nextraction")
-brace(15.5, 62.5, 77.0, "Attention\nmechanism")
+brace(15.5, 61.5, 77.5, "Attention\nmechanism")
 
 # ---------------------------------------------------------------- shared head
 hx0, hx1 = 35, 69
@@ -134,6 +132,10 @@ for i, c in enumerate(["No DR", "Mild", "Moderate", "Severe", "Proliferative"]):
     box(px0 + 2.2, y - 2.0, px1 - 2.2, y + 2.0, c, tsize=12)
 arrow(hx1, 13.5, px0, 13.5)
 
+
+ax.add_patch(Rectangle((3.5, 2.2), 100.5, 4.4, fill=False, ec="black", lw=LW, ls="--"))
+ax.text(53.75, 4.4, "Training (identical for all models):  focal loss + AdamW;  "
+        "Stage 1 – frozen backbone  →  Stage 2 – full fine-tuning", ha="center", va="center", fontsize=11.5)
 
 fig.savefig(out + ".png", dpi=300)
 fig.savefig(out + ".pdf")
