@@ -89,8 +89,6 @@ box(cols["a"][0], 41.0, cols["c"][1], 45.0, "Global Average Pooling")
 arrow(cx["a"], 49.0, cx["a"], 45.0)
 arrow(cx["b"], 72.5, cx["b"], 45.0)
 arrow(cx["c"], 72.5, cx["c"], 45.0)
-for k, d in [("a", "7×7×1024"), ("b", "7×7×1024"), ("c", "7×7×768")]:
-    ax.text(cx[k] + 0.8, 47.0, d, ha="left", va="center", fontsize=9)
 
 brace(14.5, 72.5, 78.5, "Feature\nextraction")
 brace(14.5, 49.0, 63.5, "Attention\nmechanism")
@@ -98,7 +96,6 @@ brace(14.5, 49.0, 63.5, "Attention\nmechanism")
 # shared head
 hx0, hx1, hc = 33, 67, 50
 arrow(hc, 41.0, hc, 37.5)
-ax.text(hc + 0.8, 39.25, "1024-d / 768-d", ha="left", va="center", fontsize=9)
 box(hx0, 32.5, hx1, 37.5, "Dense", "(256, ReLU)")
 box(hx0, 25.0, hx1, 30.0, "MC Dropout", "(active at inference, 25 passes)")
 box(hx0, 17.5, hx1, 22.5, "Dense", "(5 classes)")
