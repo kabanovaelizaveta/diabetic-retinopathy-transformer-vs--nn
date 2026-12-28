@@ -117,7 +117,7 @@ arrow(hx1, 12.75, px0, 12.75)
 
 # training note
 ax.add_patch(Rectangle((3, 2.5), 98, 4.0, fill=False, ec="black", lw=LW, ls="--"))
-ax.text(52, 4.5, "Training (identical for all models):  focal loss + AdamW;  "
+ax.text(52, 4.5, "Training (identical for all models):  "
         "Stage 1 – frozen backbone  →  Stage 2 – full fine-tuning",
         ha="center", va="center", fontsize=10)
 
