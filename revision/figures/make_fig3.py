@@ -10,7 +10,7 @@ from scipy.interpolate import make_interp_spline
 
 out = sys.argv[1]
 THUMB = os.environ.get("FIG3_THUMB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "input_thumb.png"))
-plt.rcParams.update({"font.family": "Liberation Serif", "font.weight": "bold"})
+plt.rcParams.update({"font.family": "Liberation Serif", "font.weight": "normal"})
 
 fig = plt.figure(figsize=(9.0, 8.6))
 ax = fig.add_axes([0, 0, 1, 1])
@@ -26,11 +26,11 @@ def box(x0, y0, x1, y1, title, sub=None, tsize=T, ssize=S):
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if sub:
         nl = sub.count("\n")
-        ax.text(cx, cy + 1.0 + 0.55 * nl, title, ha="center", va="center", fontsize=tsize)
+        ax.text(cx, cy + 1.0 + 0.55 * nl, title, ha="center", va="center", fontsize=tsize, fontweight="bold")
         ax.text(cx, cy - 1.15 - 0.2 * nl, sub, ha="center", va="center", fontsize=ssize,
                 linespacing=1.1)
     else:
-        ax.text(cx, cy, title, ha="center", va="center", fontsize=tsize)
+        ax.text(cx, cy, title, ha="center", va="center", fontsize=tsize, fontweight="bold")
 
 
 def arrow(x0, y0, x1, y1):
@@ -70,7 +70,7 @@ line([60.5, 60.5], [86.5, 84.0])
 line([cx["a"], cx["c"]], [84.0, 84.0])
 for k in cols:
     line([cx[k], cx[k]], [84.0, 82.4])
-    ax.text(cx[k], 81.2, heads[k], ha="center", va="center", fontsize=10)
+    ax.text(cx[k], 81.2, heads[k], ha="center", va="center", fontsize=10, fontweight="bold")
     arrow(cx[k], 80.1, cx[k], 78.5)
 for k, name in [("a", "DenseNet121 Backbone"), ("b", "DenseNet121 Backbone"),
                 ("c", "Swin-Tiny Backbone")]:
@@ -84,13 +84,11 @@ box(cols["a"][0], 49.0, cols["a"][1], 55.0, "Adaptive CBAM",
 arrow(cx["a"], 72.5, cx["a"], 70.0)
 arrow(cx["a"], 66.0, cx["a"], 63.5)
 arrow(cx["a"], 57.5, cx["a"], 55.0)
-box(cols["c"][0], 59.0, cols["c"][1], 63.0, "Layer Normalization")
-arrow(cx["c"], 72.5, cx["c"], 63.0)
 
 box(cols["a"][0], 41.0, cols["c"][1], 45.0, "Global Average Pooling")
 arrow(cx["a"], 49.0, cx["a"], 45.0)
 arrow(cx["b"], 72.5, cx["b"], 45.0)
-arrow(cx["c"], 59.0, cx["c"], 45.0)
+arrow(cx["c"], 72.5, cx["c"], 45.0)
 for k, d in [("a", "7×7×1024"), ("b", "7×7×1024"), ("c", "7×7×768")]:
     ax.text(cx[k] + 0.8, 47.0, d, ha="left", va="center", fontsize=9)
 
@@ -114,7 +112,7 @@ brace(30.5, 10.5, 15.0, "Calibration")
 # prediction
 px0, px1 = 77, 97
 ax.add_patch(Rectangle((px0, 9.0), px1 - px0, 28.5, fill=False, ec="black", lw=LW))
-ax.text((px0 + px1) / 2, 35.0, "Prediction", ha="center", va="center", fontsize=12)
+ax.text((px0 + px1) / 2, 35.0, "Prediction", ha="center", va="center", fontsize=12, fontweight="bold")
 for i, c in enumerate(["No DR", "Mild", "Moderate", "Severe", "Proliferative"]):
     y = 30.2 - i * 4.6
     box(px0 + 2.0, y - 1.6, px1 - 2.0, y + 1.6, c, tsize=10.5)
